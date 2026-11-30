@@ -4,6 +4,8 @@ import {
   uploadToR2,
   getDownloadUrl,
   deleteFromR2,
+  isValidUploadFileKey,
+  sanitizeUploadFilename,
 } from '@/lib/cloudflare-r2';
 import { getPdfPageCount, mergeFilesToPdf } from '@/lib/pdf-utils';
 import { getDocxMetadata } from '@/lib/docx-converter';
@@ -34,7 +36,7 @@ export async function POST(req: NextRequest) {
     }
 
     for (const f of files) {
-      if (!f.key || typeof f.key !== 'string' || !f.key.startsWith('uploads/raw/') || f.key.includes('..')) {
+      if (!isValidUploadFileKey(f.key, 'uploads/raw/')) {
         return NextResponse.json({ error: 'Invalid file key provided' }, { status: 400 });
       }
     }
@@ -114,7 +116,7 @@ export async function POST(req: NextRequest) {
     }
 
     const uniqueId = crypto.randomUUID();
-    const cleanBase = files[0].name.replace(/\.pdf$/i, '').replace(/[^a-zA-Z0-9._-]/g, '_');
+    const cleanBase = sanitizeUploadFilename(files[0].name.replace(/\.pdf$/i, ''), 'document');
     const finalKey = `uploads/${uniqueId}-${cleanBase}.pdf`;
 
     const primaryName =

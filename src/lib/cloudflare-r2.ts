@@ -24,6 +24,29 @@ export const s3 = new S3Client({
   },
 });
 
+export function sanitizeUploadFilename(name: string, fallback = 'document'): string {
+  const cleaned = (name || fallback)
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .replace(/\.{2,}/g, '.')
+    .replace(/^\.+/, '')
+    .replace(/\.+$/, '');
+  return cleaned || fallback;
+}
+
+export function isValidUploadFileKey(fileKey: unknown, requiredPrefix = 'uploads/'): fileKey is string {
+  if (typeof fileKey !== 'string' || !fileKey.startsWith(requiredPrefix)) {
+    return false;
+  }
+  if (fileKey.includes('\\') || fileKey.includes('\0')) {
+    return false;
+  }
+  const segments = fileKey.split('/');
+  if (segments.some((seg) => seg === '' || seg === '.' || seg === '..')) {
+    return false;
+  }
+  return true;
+}
+
 export async function uploadToR2(key: string, buffer: Buffer, contentType: string) {
   const command = new PutObjectCommand({
     Bucket: BUCKET_NAME,

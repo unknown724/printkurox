@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { uploadToR2, getDownloadUrl } from '@/lib/cloudflare-r2';
+import { uploadToR2, getDownloadUrl, sanitizeUploadFilename } from '@/lib/cloudflare-r2';
 import { getPdfPageCount, mergeFilesToPdf, PrintLayoutOptions } from '@/lib/pdf-utils';
 import { getDocxMetadata } from '@/lib/docx-converter';
 import crypto from 'crypto';
@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
 
     // Generate unique storage key
     const uniqueId = crypto.randomUUID();
-    const cleanBase = fileList[0].name.replace(/\.pdf$/i, '').replace(/[^a-zA-Z0-9._-]/g, '_');
+    const cleanBase = sanitizeUploadFilename(fileList[0].name.replace(/\.pdf$/i, ''), 'document');
     const fileKey = `uploads/${uniqueId}-${cleanBase}.pdf`;
 
     // Concurrently upload to Cloudflare R2 and generate presigned download URL

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { uploadToR2, getDownloadUrl } from '@/lib/cloudflare-r2';
+import { uploadToR2, getDownloadUrl, sanitizeUploadFilename } from '@/lib/cloudflare-r2';
 import { getPdfPageCount, mergeFilesToPdf } from '@/lib/pdf-utils';
 import crypto from 'crypto';
 
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
       primaryName = file.name || 'whatsapp_document.pdf';
 
       const uniqueId = crypto.randomUUID();
-      const cleanBase = primaryName.replace(/\.pdf$/i, '').replace(/[^a-zA-Z0-9._-]/g, '_');
+      const cleanBase = sanitizeUploadFilename(primaryName.replace(/\.pdf$/i, ''), 'document');
       finalKey = `uploads/${uniqueId}-${cleanBase}.pdf`;
 
       await uploadToR2(finalKey, buffer, 'application/pdf');
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
       totalSize = merged.mergedBuffer.length;
 
       const uniqueId = crypto.randomUUID();
-      const firstClean = (validFiles[0].name || 'document').replace(/[^a-zA-Z0-9._-]/g, '_');
+      const firstClean = sanitizeUploadFilename(validFiles[0].name || 'document');
       primaryName = validFiles.length === 1
         ? (validFiles[0].name || 'shared_document.pdf')
         : `${firstClean.split('.')[0]} + ${validFiles.length - 1} more`;

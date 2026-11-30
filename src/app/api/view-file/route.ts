@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getFileFromR2 } from '@/lib/cloudflare-r2';
+import { getFileFromR2, isValidUploadFileKey } from '@/lib/cloudflare-r2';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -71,7 +71,7 @@ export async function GET(req: NextRequest) {
   }
 
   // 2. If archived locally or purged from cloud
-  if (!fileKey || fileKey === 'ARCHIVED_LOCALLY' || !fileKey.startsWith('uploads/') || fileKey.includes('..')) {
+  if (!fileKey || fileKey === 'ARCHIVED_LOCALLY' || !isValidUploadFileKey(fileKey)) {
     const encodedPickup = encodeURIComponent(pickup);
     const encodedName = encodeURIComponent(fileName);
 

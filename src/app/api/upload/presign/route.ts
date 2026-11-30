@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUploadPresignedUrl } from '@/lib/cloudflare-r2';
+import { getUploadPresignedUrl, sanitizeUploadFilename } from '@/lib/cloudflare-r2';
 import { enforcePublicRateLimit } from '@/lib/rate-limit';
 import crypto from 'crypto';
 
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
     const uploads = await Promise.all(
       files.map(async (f) => {
         const uniqueId = crypto.randomUUID();
-        const sanitized = (f.name || 'document').replace(/[^a-zA-Z0-9._-]/g, '_');
+        const sanitized = sanitizeUploadFilename(f.name || 'document');
         const key = `uploads/raw/${uniqueId}-${sanitized}`;
         const contentType = f.type || 'application/octet-stream';
 

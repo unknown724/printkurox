@@ -4,7 +4,7 @@ import { calculatePricing } from '@/lib/pricing';
 import { generateRandomPickupCode } from '@/lib/pickup-code';
 import { executeD1 } from '@/lib/cloudflare-d1';
 import { parsePageRange, getPdfPageCount, preparePrintDocument } from '@/lib/pdf-utils';
-import { getFileBufferFromR2, uploadToR2 } from '@/lib/cloudflare-r2';
+import { getFileBufferFromR2, uploadToR2, isValidUploadFileKey } from '@/lib/cloudflare-r2';
 import { getStationConfig } from '@/lib/stations';
 import { getStationPricing, buildTierRatesFromConfig } from '@/lib/station-pricing';
 import { enforcePublicRateLimit } from '@/lib/rate-limit';
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (typeof fileKey !== 'string' || !fileKey.startsWith('uploads/') || fileKey.includes('..')) {
+    if (!isValidUploadFileKey(fileKey)) {
       return NextResponse.json({ error: 'Invalid file key' }, { status: 400 });
     }
 
