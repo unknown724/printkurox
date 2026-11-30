@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { convertDocxToPdfClient } from '@/lib/client-docx-converter';
 import { parseJsonResponse } from '@/lib/safe-fetch';
+import { usePrinterStatus } from '@/lib/usePrinterStatus';
 
 export interface FileItem {
   id: string;
@@ -236,6 +237,7 @@ export function FileUpload({ onBatchUploaded, uploadedBatch, onProceed }: FileUp
   const [uploadPhase, setUploadPhase] = useState<'optimizing' | 'converting-docx' | 'uploading' | 'processing' | null>(null);
   const [docxProgress, setDocxProgress] = useState<{ current: number; total: number } | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const { printingPaused, pauseMessage } = usePrinterStatus(20_000);
 
   // Local list of staged raw Files
   const [rawFiles, setRawFiles] = useState<File[]>(uploadedBatch?.rawFiles || []);
@@ -563,6 +565,11 @@ export function FileUpload({ onBatchUploaded, uploadedBatch, onProceed }: FileUp
     const arr = Array.from(incomingFiles);
     if (arr.length === 0) return;
 
+    if (printingPaused) {
+      setErrorMessage(pauseMessage || 'Printing is currently paused by the operator. Please try again later.');
+      return;
+    }
+
     // Preserve existing uploaded files whenever a batch is already active
     const existing = (uploadedBatch && rawFiles.length > 0)
       ? rawFiles
@@ -635,10 +642,23 @@ export function FileUpload({ onBatchUploaded, uploadedBatch, onProceed }: FileUp
       ? 'Organizing pages and generating print studio preview'
       : 'Securely uploading your files for printing';
 
+  const pauseBanner = printingPaused ? (
+    <div className="p-3.5 rounded-2xl border border-amber-500/40 bg-amber-500/10 text-xs sm:text-sm text-amber-900 dark:text-amber-200 flex items-start gap-2.5 shadow-xs whitespace-pre-wrap">
+      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+      <div className="min-w-0">
+        <p className="font-bold">Printing Temporarily Unavailable</p>
+        <p className="mt-0.5 leading-relaxed">
+          {pauseMessage || 'Printing is currently paused by the operator. Please try again later.'}
+        </p>
+      </div>
+    </div>
+  ) : null;
+
   // If one or more files are uploaded
   if (uploadedBatch && uploadedBatch.fileItems && uploadedBatch.fileItems.length > 0) {
     return (
       <div className="space-y-3">
+        {pauseBanner}
         {/* Uploaded Files Queue Card matching Image 1 */}
         <div className="rounded-2xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#08080a]/90 backdrop-blur-xl p-4 divide-y divide-zinc-100 dark:divide-white/[0.06] shadow-xs">
           {/* Queue Header */}
@@ -799,6 +819,7 @@ export function FileUpload({ onBatchUploaded, uploadedBatch, onProceed }: FileUp
   // Initial Upload Box with Qronos Glassmorphism
   return (
     <div className="space-y-2.5">
+      {pauseBanner}
       {/* Ultra-Compact WhatsApp Ingestion Bar */}
       <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.06] hover:bg-emerald-500/[0.10] backdrop-blur-xl transition-all shadow-xs">
         <div className="flex items-center gap-2.5 min-w-0">

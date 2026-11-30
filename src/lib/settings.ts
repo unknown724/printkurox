@@ -20,6 +20,9 @@ export interface DossierAccessLists {
 export interface WhatsAppBotControlConfig {
   botEnabled: boolean;
   printingEnabled: boolean;
+  pauseWebsiteToo: boolean;
+  strictPrintPause: boolean;
+  maxAutoPrintPages: number;
   studentSearchEnabled: boolean;
   facultySearchEnabled: boolean;
   aiChatEnabled: boolean;
@@ -41,6 +44,9 @@ export interface WhatsAppBotControlConfig {
 export const DEFAULT_WHATSAPP_BOT_CONFIG: WhatsAppBotControlConfig = {
   botEnabled: true,
   printingEnabled: true,
+  pauseWebsiteToo: true,
+  strictPrintPause: false,
+  maxAutoPrintPages: 25,
   studentSearchEnabled: true,
   facultySearchEnabled: true,
   aiChatEnabled: true,
@@ -178,9 +184,17 @@ export function normalizeWhatsAppBotConfig(
 ): WhatsAppBotControlConfig {
   const def = DEFAULT_WHATSAPP_BOT_CONFIG;
   const msgs = raw?.messages || ({} as Partial<WhatsAppBotControlConfig['messages']>);
+  const rawMaxPages = Number(raw?.maxAutoPrintPages);
+  const maxAutoPrintPages =
+    Number.isFinite(rawMaxPages) && rawMaxPages >= 0 && rawMaxPages <= 500
+      ? Math.round(rawMaxPages)
+      : def.maxAutoPrintPages;
   return {
     botEnabled: raw?.botEnabled !== undefined ? Boolean(raw.botEnabled) : def.botEnabled,
     printingEnabled: raw?.printingEnabled !== undefined ? Boolean(raw.printingEnabled) : def.printingEnabled,
+    pauseWebsiteToo: raw?.pauseWebsiteToo !== undefined ? Boolean(raw.pauseWebsiteToo) : def.pauseWebsiteToo,
+    strictPrintPause: raw?.strictPrintPause !== undefined ? Boolean(raw.strictPrintPause) : def.strictPrintPause,
+    maxAutoPrintPages,
     studentSearchEnabled:
       raw?.studentSearchEnabled !== undefined ? Boolean(raw.studentSearchEnabled) : def.studentSearchEnabled,
     facultySearchEnabled:
@@ -245,6 +259,28 @@ export async function saveWhatsAppBotConfig(
   });
   const ok = await setAppSetting('whatsapp_bot_config', JSON.stringify(next));
   return ok ? next : null;
+}
+
+export function getWebsitePauseState(cfg: WhatsAppBotControlConfig): {
+  paused: boolean;
+  message: string | null;
+} {
+  if (!cfg.pauseWebsiteToo) {
+    return { paused: false, message: null };
+  }
+  if (!cfg.botEnabled || !cfg.printingEnabled) {
+    const raw = !cfg.botEnabled ? cfg.messages.botOff : cfg.messages.printingOff;
+    const clean = String(raw || '')
+      .replace(/\*([^*]+)\*/g, '$1')
+      .replace(/\bWhatsApp\s+Printing\b/gi, 'Printing')
+      .replace(/\bPrintKurox\s+WhatsApp\s+Bot\b/gi, 'PrintKurox Kiosk')
+      .trim();
+    return {
+      paused: true,
+      message: clean || 'Printing is currently paused by the operator. Please try again later.',
+    };
+  }
+  return { paused: false, message: null };
 }
 
 export async function getPiTelemetry(stationId = 'block_b'): Promise<PiSystemTelemetry | null> {

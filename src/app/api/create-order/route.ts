@@ -7,6 +7,7 @@ import { getFileBufferFromR2, uploadToR2, isValidUploadFileKey } from '@/lib/clo
 import { getStationConfig } from '@/lib/stations';
 import { getStationPricing, buildTierRatesFromConfig } from '@/lib/station-pricing';
 import { enforcePublicRateLimit } from '@/lib/rate-limit';
+import { getWhatsAppBotConfig, getWebsitePauseState } from '@/lib/settings';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -179,6 +180,18 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      // Enforce global / WhatsApp+Website print pause & maxAutoPrintPages limit
+      const botCfg = await getWhatsAppBotConfig().catch(() => null);
+      if (botCfg) {
+        const pauseState = getWebsitePauseState(botCfg);
+        if (pauseState.paused) {
+          return NextResponse.json(
+            { error: pauseState.message || 'Printing is currently paused. Please try again later.' },
+            { status: 403 }
+          );
+        }
+      }
+
       // 1. Fast server-side validation of document page count
       const verifiedDocPages = Math.max(1, Math.floor(Number(docPages) || 1));
 
@@ -203,6 +216,17 @@ export async function POST(req: NextRequest) {
 
       if (activePagesCount === 0) {
         return NextResponse.json({ error: 'At least one page must be selected' }, { status: 400 });
+      }
+
+      const maxPagesLimit = botCfg ? botCfg.maxAutoPrintPages : 25;
+      const requestedSheets = activePagesCount * Math.max(1, Math.floor(copies));
+      if (maxPagesLimit > 0 && requestedSheets > maxPagesLimit) {
+        return NextResponse.json(
+          {
+            error: `Selected print count (${requestedSheets} pages) exceeds the ${maxPagesLimit}-page limit per auto-print order. Please split it into smaller page ranges (e.g. 1–20) or place a Counter Order.`,
+          },
+          { status: 400 }
+        );
       }
 
       // 2. Strict Server-Side Pricing Calculation using Station Custom Rates

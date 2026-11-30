@@ -695,7 +695,42 @@ export function WhatsAppBotCommandCenter({
                   />
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-[11px]">
+                  <label className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white dark:bg-[#1e1f20] border border-zinc-200 dark:border-[#2e3136] cursor-pointer">
+                    <span className="font-semibold text-zinc-700 dark:text-zinc-200">Pause Website Too</span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(config.pauseWebsiteToo)}
+                      disabled={savingConfig}
+                      onChange={(e) => persistBotConfig({ pauseWebsiteToo: e.target.checked }, e.target.checked ? 'Website + WhatsApp will pause together' : 'Pause affects WhatsApp only')}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white dark:bg-[#1e1f20] border border-zinc-200 dark:border-[#2e3136] cursor-pointer">
+                    <span className="font-semibold text-zinc-700 dark:text-zinc-200">Strict Lock (Admin Too)</span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(config.strictPrintPause)}
+                      disabled={savingConfig}
+                      onChange={(e) => persistBotConfig({ strictPrintPause: e.target.checked }, e.target.checked ? 'Admin phone will also see paused reply' : 'Admin phone can print while paused')}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white dark:bg-[#1e1f20] border border-zinc-200 dark:border-[#2e3136]">
+                    <span className="font-semibold text-zinc-700 dark:text-zinc-200">Max Pgs/Order</span>
+                    <select
+                      value={config.maxAutoPrintPages ?? 25}
+                      disabled={savingConfig}
+                      onChange={(e) => persistBotConfig({ maxAutoPrintPages: Number(e.target.value) }, `Max pages/order set to ${Number(e.target.value) === 0 ? 'Unlimited' : e.target.value}`)}
+                      className="bg-transparent font-bold text-amber-600 dark:text-amber-400 focus:outline-none cursor-pointer"
+                    >
+                      <option value={15}>15 pgs</option>
+                      <option value={25}>25 pgs</option>
+                      <option value={40}>40 pgs</option>
+                      <option value={0}>Unlimited</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -706,23 +741,43 @@ export function WhatsAppBotCommandCenter({
                   >
                     Reset defaults
                   </button>
-                  <button
-                    type="button"
-                    disabled={savingConfig}
-                    onClick={() =>
-                      persistBotConfig(
-                        {
-                          replyCooldownSec: draftCooldown,
-                          messages: draftMessages,
-                        },
-                        'Custom auto-reply messages saved to D1'
-                      )
-                    }
-                    className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    <span>Save Auto-Replies</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={savingConfig}
+                      onClick={() =>
+                        persistBotConfig(
+                          {
+                            printingEnabled: false,
+                            replyCooldownSec: draftCooldown,
+                            messages: draftMessages,
+                          },
+                          'Saved message & PAUSED Web + WhatsApp Printing'
+                        )
+                      }
+                      className="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Power className="w-3.5 h-3.5" />
+                      <span>Save &amp; Pause Now</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingConfig}
+                      onClick={() =>
+                        persistBotConfig(
+                          {
+                            replyCooldownSec: draftCooldown,
+                            messages: draftMessages,
+                          },
+                          'Custom auto-reply messages saved to D1'
+                        )
+                      }
+                      className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>Save Auto-Replies</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Live WhatsApp Bubble Preview when Maximized or expanded */}

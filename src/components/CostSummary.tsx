@@ -110,8 +110,20 @@ export function CostSummary({
     whatsappUrl: string;
   } | null>(null);
 
-  // Live printer status for this station
-  const { online: printerOnline, loading: statusLoading } = usePrinterStatus(30_000, station.id);
+  // Live printer status & global pause / max-page gate for this station
+  const {
+    online: printerOnline,
+    printingPaused,
+    pauseMessage,
+    maxAutoPrintPages,
+  } = usePrinterStatus(30_000, station.id);
+  const requestedPagesWithCopies = (pricing?.totalPages || 0) * Math.max(1, pricing?.copies || 1);
+  const exceedsMaxAutoPages = maxAutoPrintPages > 0 && requestedPagesWithCopies > maxAutoPrintPages;
+  const checkoutBlockedReason = printingPaused
+    ? (pauseMessage || 'Printing is currently paused by the operator. Please try again later.')
+    : exceedsMaxAutoPages
+    ? `Selected print count (${requestedPagesWithCopies} pages) exceeds the max ${maxAutoPrintPages} pages per auto-print order. Please select a smaller page range (e.g. 1–20) and print in parts.`
+    : null;
 
   // Student phone number for silent auto-prefill in Razorpay (from localStorage if saved)
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -912,6 +924,18 @@ export function CostSummary({
       )}
 
       {/* Primary Action Button: Counter WhatsApp submit OR Razorpay Pay & Print */}
+      {checkoutBlockedReason && (
+        <div className="p-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5 whitespace-pre-wrap">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+          <div className="min-w-0 leading-relaxed">
+            <span className="font-bold block">
+              {printingPaused ? 'Printing Temporarily Unavailable' : 'Page Limit Exceeded'}
+            </span>
+            <span>{checkoutBlockedReason}</span>
+          </div>
+        </div>
+      )}
+
       {station.requireCounterApproval ? (
         <button
           type="button"
@@ -939,7 +963,7 @@ export function CostSummary({
         <button
           type="button"
           onClick={handlePayAndPrint}
-          disabled={isProcessing}
+          disabled={isProcessing || Boolean(checkoutBlockedReason)}
           className="relative overflow-hidden group w-full h-11 sm:h-11.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-zinc-950 font-black text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-[0_0_24px_rgba(245,158,11,0.38)] hover:shadow-[0_0_36px_rgba(245,158,11,0.58)] border border-amber-200/90 dark:border-amber-300/80 transition-all duration-300 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
         >
           {/* Moving light sheen */}
@@ -963,6 +987,18 @@ export function CostSummary({
       )}
 
       {/* Payment methods & Staff trigger */}
+      {checkoutBlockedReason && (
+        <div className="p-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5 whitespace-pre-wrap">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+          <div className="min-w-0 leading-relaxed">
+            <span className="font-bold block">
+              {printingPaused ? 'Printing Temporarily Unavailable' : 'Page Limit Exceeded'}
+            </span>
+            <span>{checkoutBlockedReason}</span>
+          </div>
+        </div>
+      )}
+
       {station.requireCounterApproval ? (
         <div className="p-2.5 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 backdrop-blur-md space-y-1 text-xs text-center">
           <p className="text-emerald-700 dark:text-emerald-300 font-semibold text-[11px]">
@@ -1009,7 +1045,7 @@ export function CostSummary({
           <div className="pt-1 text-center">
             <button
               type="button"
-              disabled={isProcessing || openingHostedLink}
+              disabled={isProcessing || openingHostedLink || Boolean(checkoutBlockedReason)}
               onClick={() => void openHostedPaymentLink(lastCreatedJobId)}
               className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer disabled:opacity-50"
             >

@@ -7,18 +7,24 @@ interface PrinterStatus {
   lastSeen: string | null;
   ageSeconds: number | null;
   loading: boolean;
+  printingPaused: boolean;
+  pauseMessage: string | null;
+  maxAutoPrintPages: number;
 }
 
 interface PrinterStatusApiResponse {
   online?: boolean;
   lastSeen?: string | null;
   ageSeconds?: number | null;
+  printingPaused?: boolean;
+  pauseMessage?: string | null;
+  maxAutoPrintPages?: number;
 }
 
 // In-memory module cache to deduplicate simultaneous calls across multiple components
 const cacheMap = new Map<string, { data: PrinterStatusApiResponse; timestamp: number }>();
 const inFlightMap = new Map<string, Promise<PrinterStatusApiResponse>>();
-const CACHE_TTL_MS = 15_000; // 15 seconds client cache
+const CACHE_TTL_MS = 8_000; // 8 seconds client cache so admin toggles appear quickly
 
 async function fetchStationStatus(stationId?: string): Promise<PrinterStatusApiResponse> {
   const cacheKey = stationId || '__default__';
@@ -59,6 +65,9 @@ export function usePrinterStatus(pollIntervalMs = 30_000, stationId?: string): P
     lastSeen: null,
     ageSeconds: null,
     loading: true,
+    printingPaused: false,
+    pauseMessage: null,
+    maxAutoPrintPages: 25,
   });
 
   const check = useCallback(async () => {
@@ -74,6 +83,10 @@ export function usePrinterStatus(pollIntervalMs = 30_000, stationId?: string): P
         lastSeen: data.lastSeen ?? null,
         ageSeconds: data.ageSeconds ?? null,
         loading: false,
+        printingPaused: Boolean(data.printingPaused),
+        pauseMessage: data.pauseMessage ?? null,
+        maxAutoPrintPages:
+          typeof data.maxAutoPrintPages === 'number' ? data.maxAutoPrintPages : 25,
       });
     } catch {
       // Network error — assume offline

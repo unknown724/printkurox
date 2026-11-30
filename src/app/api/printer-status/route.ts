@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { queryD1, executeD1 } from '@/lib/cloudflare-d1';
 import { getStationConfig, getCampusStations } from '@/lib/stations';
+import { getWhatsAppBotConfig, getWebsitePauseState } from '@/lib/settings';
 
 interface HeartbeatRow {
   id?: number;
@@ -114,33 +115,44 @@ export async function GET(req: Request) {
       }
     }
 
+    const [telemResult, botCfg] = await Promise.all([
+      (station.id === 'block_b' || station.id === 'main')
+        ? queryD1<{ is_online?: number; status_text?: string }>(
+            `SELECT is_online, status_text FROM printer_telemetry WHERE id = 1 LIMIT 1`
+          ).catch(() => [])
+        : Promise.resolve([]),
+      getWhatsAppBotConfig().catch(() => null),
+    ]);
+
+    const pauseState = botCfg
+      ? getWebsitePauseState(botCfg)
+      : { paused: false, message: null };
+    const maxAutoPrintPages = botCfg ? botCfg.maxAutoPrintPages : 25;
+
+    let hardwareOnline = true;
+    let hardwareStatusText = 'Ready';
+    if (telemResult && telemResult.length > 0 && telemResult[0].is_online === 0) {
+      hardwareOnline = false;
+      hardwareStatusText = telemResult[0].status_text || 'Offline';
+    }
+
     if (!rows || rows.length === 0) {
       return NextResponse.json(
-        { online: false, stationId: station.id, lastSeen: null },
+        {
+          online: false,
+          stationId: station.id,
+          lastSeen: null,
+          printingPaused: pauseState.paused,
+          pauseMessage: pauseState.message,
+          maxAutoPrintPages,
+        },
         {
           status: 200,
           headers: {
-            'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=45',
+            'Cache-Control': 'public, s-maxage=5, stale-while-revalidate=5',
           },
         }
       );
-    }
-
-    // Check physical hardware telemetry for primary station
-    let hardwareOnline = true;
-    let hardwareStatusText = 'Ready';
-    if (station.id === 'block_b' || station.id === 'main') {
-      try {
-        const telemRows = await queryD1<{ is_online?: number; status_text?: string }>(
-          `SELECT is_online, status_text FROM printer_telemetry WHERE id = 1 LIMIT 1`
-        );
-        if (telemRows && telemRows.length > 0) {
-          if (telemRows[0].is_online === 0) {
-            hardwareOnline = false;
-            hardwareStatusText = telemRows[0].status_text || 'Offline';
-          }
-        }
-      } catch {}
     }
 
     const lastSeen: string = rows[0].updated_at;
@@ -157,11 +169,14 @@ export async function GET(req: Request) {
         lastSeen,
         ageSeconds: Math.round(ageSeconds),
         hardwareStatus: hardwareStatusText,
+        printingPaused: pauseState.paused,
+        pauseMessage: pauseState.message,
+        maxAutoPrintPages,
       },
       {
         status: 200,
         headers: {
-          'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=45',
+          'Cache-Control': 'public, s-maxage=5, stale-while-revalidate=5',
         },
       }
     );
